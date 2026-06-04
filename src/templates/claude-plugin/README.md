@@ -24,16 +24,17 @@ The plugin registers an [Azure MCP Server](https://github.com/Azure/azure-mcp) w
 
 | Skill | Trigger keywords | Description |
 |-------|-----------------|-------------|
-| **finops-toolkit** | "FinOps hubs", "KQL queries", "Kusto", "Hub database", "ADX cluster" | FinOps hubs query and deployment. KQL-based cost analysis with a think-execute framework, 17 pre-built queries, and schema validation. |
+| **finops-toolkit** | "FinOps hubs", "Hub database", "ADX cluster", "FinOps Toolkit" | FinOps hubs context, deployment guidance, schema references, and workflow guidance. `ftk-database-query` owns Kusto execution and raw FinOps Hub evidence. |
 | **azure-cost-management** | "Azure Advisor", "savings plans", "reservations", "budgets", "cost exports", "MACC", "Azure credits" | Azure Cost Management operations: recommendations, budgets, exports, anomaly alerts, and commitment tracking. |
 
 ### Agents
 
 | Agent | Color | Description |
 |-------|-------|-------------|
-| **chief-financial-officer** | Blue | Strategic CFO with 25+ years experience. Covers financial strategy, FP&A, capital allocation, risk management, treasury, tax, investor relations, and FinOps. Produces structured executive-level analysis. |
-| **finops-practitioner** | Green | Certified FinOps expert grounded in the six FinOps principles and the Crawl-Walk-Run maturity model. Guides cost allocation, commitment optimization, showback/chargeback, and practice adoption. |
-| **ftk-database-query** | Cyan | KQL specialist for the FinOps hubs database. Queries `Costs()`, `Prices()`, `Recommendations()`, and `Transactions()` functions. Uses a catalog of 17 pre-built queries before writing custom KQL. |
+| **azure-capacity-manager** | Orange | Azure capacity evidence specialist for quota, capacity reservation groups, SKU availability, region and zone access, AKS readiness, non-compute quotas, and capacity-to-rate coordination. |
+| **chief-financial-officer** | Blue | Consultative finance and leadership persona. Frames budget, forecast, commitment, risk, and investment tradeoffs from evidence packages; does not collect raw telemetry. |
+| **finops-practitioner** | Green | FinOps operating-rhythm owner grounded in the six FinOps principles and the Crawl-Walk-Run maturity model. Orchestrates database, capacity, finance, and hub specialists. |
+| **ftk-database-query** | Cyan | KQL specialist for the FinOps hubs database. Owns all `Costs()`, `Prices()`, `Recommendations()`, and `Transactions()` evidence. Uses the uploaded query catalog before writing custom KQL. |
 | **ftk-hubs-agent** | Red | Azure infrastructure engineer for FinOps hubs deployment, upgrades, and troubleshooting. Handles Bicep templates, Cost Management exports, and post-deployment validation with platform-aware CLI guidance. |
 
 ### Commands
@@ -52,11 +53,11 @@ The plugin registers an [Azure MCP Server](https://github.com/Azure/azure-mcp) w
 
 ### Query catalog
 
-17 pre-built KQL queries for common FinOps scenarios, located in `skills/finops-toolkit/references/queries/catalog/`:
+The core KQL query catalog for common FinOps scenarios is located in `skills/finops-toolkit/references/queries/catalog/`. The SRE Agent recipe exposes these Kusto-backed queries through `ftk-database-query`.
 
 | Query | Purpose |
 |-------|---------|
-| `costs-enriched-base.kql` | Base query with full enrichment and savings logic. Start here for custom analytics. |
+| `costs-enriched-base.kql` | Base query with full enrichment and savings logic for scoped custom drill-downs. |
 | `monthly-cost-trend.kql` | Billed and effective cost by month for trend analysis. |
 | `monthly-cost-change-percentage.kql` | Month-over-month cost change percentage. |
 | `top-services-by-cost.kql` | Top N Azure services by cost. |
@@ -65,6 +66,10 @@ The plugin registers an [Azure MCP Server](https://github.com/Azure/azure-mcp) w
 | `quarterly-cost-by-resource-group.kql` | Effective cost by resource group for multi-month reporting. |
 | `cost-by-region-trend.kql` | Effective cost by Azure region. |
 | `cost-by-financial-hierarchy.kql` | Cost by billing profile, invoice section, team, product, app. |
+| `ai-cost-by-application.kql` | Azure OpenAI cost by application/team/environment. |
+| `ai-daily-trend.kql` | Daily Azure OpenAI cost and token trend. |
+| `ai-model-cost-comparison.kql` | Azure OpenAI model cost efficiency. |
+| `ai-token-usage-breakdown.kql` | Azure OpenAI tokens by model and direction. |
 | `cost-anomaly-detection.kql` | Statistical anomaly detection for cost spikes. |
 | `cost-forecasting-model.kql` | Projected future costs with configurable forecast horizon. |
 | `service-price-benchmarking.kql` | Compare list, contracted, effective, and commitment prices. |
