@@ -172,6 +172,10 @@ function Set-RepoContent($repo, [string]$branchPrefix, [string]$sourceDir)
     }
     ./New-Directory $repo.path
     Get-ChildItem $sourceDir -Exclude .buildignore | Copy-Item -Destination $repo.path -Recurse
+    if ($Template -eq "docs")
+    {
+        Remove-DocsMetadataOnlyChanges $repo.path
+    }
 
     # Commit changes
     if ($Branch)
@@ -203,6 +207,139 @@ function Set-RepoContent($repo, [string]$branchPrefix, [string]$sourceDir)
 
     Write-Host '  Done!'
     Write-Host ''
+}
+
+function Get-DocsArticleBody([string]$content)
+{
+    # Body normalization rules. Keep this aligned with strip_frontmatter() in
+    # .github/workflows/update-mslearn-dates.yml so both code paths classify the
+    # same edits as metadata-only:
+    #   1. Split on \r?\n (CRLF tolerance).
+    #   2. Whitespace-tolerant --- fence detection. If line 1 trims to ---,
+    #      drop everything through the next line that trims to ---. If no
+    #      closing fence is found, treat the entire file as body (errs safe
+    #      for malformed frontmatter; any byte change registers as a body
+    #      change instead of silently being masked).
+    #   3. Drop markdownlint-disable-next-line MD025 and prettier-ignore
+    #      directive lines (whitespace-tolerant trim equality).
+    #   4. Trim trailing whitespace from each remaining line.
+    #   5. Collapse runs of two or more consecutive blank lines down to one.
+    #   6. Strip leading and trailing blank lines.
+    #
+    # Whitespace contract: PowerShell .Trim()/.TrimEnd() treat all Unicode
+    # whitespace as trimmable; awk's [[:space:]] is ASCII-only. Microsoft
+    # docs-mslearn files use ASCII whitespace in YAML frontmatter and HTML
+    # comments by convention (enforced by markdownlint), so this only matters
+    # if a non-breaking space ever appears in a fence or ignore-directive
+    # line.
+
+    $lines = $content -split "`r?`n"
+    $start = 0
+
+    if ($lines.Count -gt 0 -and $lines[0].Trim() -eq "---")
+    {
+        for ($i = 1; $i -lt $lines.Count; $i++)
+        {
+            if ($lines[$i].Trim() -eq "---")
+            {
+                $start = $i + 1
+                break
+            }
+        }
+    }
+
+    if ($start -ge $lines.Count)
+    {
+        return ""
+    }
+
+    $ignoreLines = @(
+        "<!-- markdownlint-disable-next-line MD025 -->",
+        "<!-- prettier-ignore-start -->",
+        "<!-- prettier-ignore-end -->"
+    )
+
+    $body = New-Object 'System.Collections.Generic.List[string]'
+    for ($i = $start; $i -lt $lines.Count; $i++)
+    {
+        $line = $lines[$i]
+        if ($ignoreLines -contains $line.Trim())
+        {
+            continue
+        }
+        $null = $body.Add($line.TrimEnd())
+    }
+
+    $collapsed = New-Object 'System.Collections.Generic.List[string]'
+    $blank = 0
+    foreach ($line in $body)
+    {
+        if ($line -eq "")
+        {
+            $blank++
+            if ($blank -le 1)
+            {
+                $null = $collapsed.Add("")
+            }
+        }
+        else
+        {
+            $blank = 0
+            $null = $collapsed.Add($line)
+        }
+    }
+
+    $s = 0
+    while ($s -lt $collapsed.Count -and $collapsed[$s] -eq "")
+    {
+        $s++
+    }
+    $e = $collapsed.Count - 1
+    while ($e -ge $s -and $collapsed[$e] -eq "")
+    {
+        $e--
+    }
+
+    if ($s -gt $e)
+    {
+        return ""
+    }
+
+    return ($collapsed[$s..$e] -join "`n")
+}
+
+function Remove-DocsMetadataOnlyChanges([string]$docsPath)
+{
+    Push-Location
+    try
+    {
+        Set-Location $docsPath
+        $repoRoot = git rev-parse --show-toplevel
+        Set-Location $repoRoot
+
+        Get-ChildItem $docsPath -Recurse -Filter "*.md" | ForEach-Object {
+            $repoFile = [System.IO.Path]::GetRelativePath($repoRoot, $_.FullName).Replace("\", "/")
+            git cat-file -e "HEAD:$repoFile" 2>$null
+
+            # return in ForEach-Object skips the current pipeline item (per-iteration), not the enclosing function.
+            if ($LASTEXITCODE -ne 0)
+            {
+                return
+            }
+
+            $previousContent = [string]::Join("`n", (git show "HEAD:$repoFile"))
+            $currentContent = Get-Content $_.FullName -Raw
+
+            if ((Get-DocsArticleBody $previousContent) -eq (Get-DocsArticleBody $currentContent))
+            {
+                git restore --source HEAD -- $repoFile
+            }
+        }
+    }
+    finally
+    {
+        Pop-Location
+    }
 }
 
 # Get version for branch name and commit message
